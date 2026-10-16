@@ -3,18 +3,26 @@
 set -e
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/go/bin:$HOME/.pdtm/go/bin:/usr/local/go/bin:/usr/local/bin:$PATH"
+[ "$(uname -m)" = "aarch64" ] && A=arm64 || A=amd64
+V="${LIBCAP_VER:-2.75-10+deb13u1+b3}"
+M="${LIBCAP_MIRROR:-http://ftp.jp.debian.org/debian}"
+for P in libcap2 libcap-dev; do
+  dpkg -s $P 2>/dev/null | grep -q "$V" || { D="${P}_${V}_${A}.deb"; curl -fSL -o /tmp/$D $M/pool/main/libc/libcap2/$D && sudo dpkg -i /tmp/$D || true; rm -f /tmp/$D; }
+done
+sudo apt --fix-broken install -y 2>/dev/null || true
+sudo dpkg --configure -a 2>/dev/null || true
 
 # --- 1. Fix stuck apt locks ---
 sudo killall apt apt-get dpkg unattended-upgr 2>/dev/null || true
 sudo rm -f /var/lib/dpkg/lock* /var/cache/apt/archives/lock /var/lib/apt/lists/lock
-sudo dpkg --configure -a
+sudo dpkg --configure -a 2>/dev/null || true
 
 # --- 2. Full upgrade + cleanup + base packages ---
 sudo apt update
-sudo apt full-upgrade -y
-sudo apt --fix-broken install -y
-sudo apt autoremove -y
-sudo apt autoclean
+sudo apt full-upgrade -y 2>/dev/null || echo "[warn] full-upgrade failed, repairing"
+sudo apt --fix-broken install -y 2>/dev/null || true
+sudo apt autoremove -y 2>/dev/null || true
+sudo apt autoclean 2>/dev/null || true
 ALL_PKGS=(
   git make gcc build-essential python3 python3-pip psmisc
   libldns-dev libpcap-dev ca-certificates wget curl unzip tmux pipx parallel
