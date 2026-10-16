@@ -39,6 +39,9 @@ fi
 rustup self update 2>/dev/null || true
 rustup update
 
+tmpdir=$(mktemp -d) && trap 'rm -rf "$tmpdir"' EXIT && git clone --depth 1 https://github.com/blechschmidt/massdns.git "$tmpdir/massdns" && make -C "$tmpdir/massdns" && sudo install -m 0755 "$tmpdir/massdns/bin/massdns" /usr/bin/massdns && echo "massdns -> $(/usr/bin/massdns -h 2>&1 | head -n1)"
+
+
 # --- 4. uv / pipx ---
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 uv self update 2>/dev/null || true
@@ -63,6 +66,7 @@ go version
 go install github.com/projectdiscovery/pdtm/cmd/pdtm@latest
 pdtm -ua 2>/dev/null || true
 go install github.com/ffuf/ffuf/v2@latest
+pdtm -install nuclei,shuffledns,alterx,dnsx,naabu,httpx,katana,subfinder,tlsx,mapcidr,interactsh-client
 
 # --- 6. Node ---
 npm install -g npm@latest 2>/dev/null || true
