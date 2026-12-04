@@ -21,8 +21,8 @@ PY_EXEC="/usr/local/bin/python${PYTHON_VERSION%.*}"
 echo "🔧 Installing build dependencies..."
 sudo apt update -y
 sudo apt install -y build-essential wget \
-    zlib1g-dev libncurses5-dev libgdbm-dev libnss3-dev libssl-dev \
-    libreadline-dev libffi-dev libsqlite3-dev libbz2-dev
+    zlib1g-dev libncurses-dev libgdbm-dev libnss3-dev libssl-dev \
+    libreadline-dev libffi-dev libsqlite3-dev libbz2-dev liblzma-dev uuid-dev
 
 # === Step 2: Download and extract source ===
 echo "📦 Downloading Python $PYTHON_VERSION..."

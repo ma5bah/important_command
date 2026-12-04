@@ -69,9 +69,9 @@ except Exception as e:
 
 # Fetch Cloudflare IPv4 ranges (Official API)
 try:
-    with urllib.request.urlopen("https://www.cloudflare.com/ips-v4") as response:
-        cf_ipv4 = response.read().decode('utf-8').splitlines()
-        waf_ranges["cloudflare"].extend(cf_ipv4)
+    # www.cloudflare.com/ips-v4 returns 403 to urllib's User-Agent; the API endpoint does not.
+    with urllib.request.urlopen("https://api.cloudflare.com/client/v4/ips") as response:
+        waf_ranges["cloudflare"] = json.loads(response.read().decode('utf-8'))['result']['ipv4_cidrs']
 except Exception as e:
     print(f"[!] Error fetching Cloudflare IPs: {e}")
 
@@ -79,7 +79,7 @@ except Exception as e:
 try:
     with urllib.request.urlopen("https://api.fastly.com/public-ip-list") as response:
         fastly_data = json.loads(response.read().decode('utf-8'))
-        waf_ranges["fastly"].extend(fastly_data['addresses'])
+        waf_ranges["fastly"] = fastly_data['addresses']
 except Exception as e:
     print(f"[!] Error fetching Fastly IPs: {e}")
 

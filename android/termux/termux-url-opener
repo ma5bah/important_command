@@ -1,0 +1,18 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux runs ~/bin/termux-url-opener <url> when a link is shared to Termux.
+# Installed by initialize.sh, which fills in the repo path on the downloader line.
+url="$1"
+[ -n "$url" ] || { echo "No URL given"; exit 1; }
+
+echo "Shared: $url"
+read -r -n 1 -p "[v]ideo (default) / [a]udio only / [q]uit: " choice
+echo
+case "$choice" in
+  q|Q) exit 0 ;;
+  a|A) audio=1 ;;
+  *) audio=0 ;;
+esac
+
+cd ~ || exit 1
+bash "@REPO@/youtube_files/download_youtube_video.sh" -u "$url" -a "$audio"
+read -r -p "Done (exit $?). Press Enter to close." _

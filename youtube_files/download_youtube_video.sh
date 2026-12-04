@@ -3,11 +3,11 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # OS Detection (remains the same)
-if echo "$(uname -a)" | grep "Android"; then
+if uname -a | grep -q "Android"; then
         detected_os="android"
-elif echo "$(uname -a)" | grep "Darwin"; then
+elif uname -a | grep -q "Darwin"; then
         detected_os="macos"
-elif echo "$(uname -a)" | grep "Linux"; then
+elif uname -a | grep -q "Linux"; then
         detected_os="linux"
 else
         detected_os="windows"
@@ -30,12 +30,10 @@ if [[ ! $(which python3) || ! $(which pip3) ]]; then
 fi
 
 # Check if uv is installed, if not install it using pip3
+if [[ $detected_os == "android" ]] && ! command -v uv &> /dev/null; then
+        pkg install -y uv;
+fi
 if ! command -v uv &> /dev/null; then
-        if [[ $detected_os == "android" ]]; then
-                pkg install uv;
-                continue;
-        fi
-
 
         echo "uv not found. Attempting to install with pip3..."
         echo "Note: The official uv documentation (https://docs.astral.sh/uv/getting-started/installation/)"
@@ -66,17 +64,20 @@ echo "uv is available."
 
 # Create virtualenv using uv (uv creates .venv by default if not in a project)
 # According to docs, 'uv venv' is the command.
-if [[ ! -d .venv ]]; then
-        echo "Creating virtual environment '.venv' using uv..."
-        uv venv .venv # Explicitly naming it, though often not needed
+# One fixed venv instead of a new .venv in every directory the script is run from
+# (and never on Android shared storage, which is noexec).
+VENV_DIR="${VENV_DIR:-$HOME/.local/share/youtube_files/.venv}"
+if [[ ! -d "$VENV_DIR" ]]; then
+        echo "Creating virtual environment '$VENV_DIR' using uv..."
+        mkdir -p "$(dirname "$VENV_DIR")" && uv venv "$VENV_DIR"
 fi
 
 # Activate virtualenv
 echo "Activating virtual environment..."
 if [[ $detected_os == "windows" ]]; then
-        source .venv/Scripts/activate;
+        source "$VENV_DIR/Scripts/activate";
 else
-        source .venv/bin/activate;
+        source "$VENV_DIR/bin/activate";
 fi
 
 # Install yt-dlp using uv's pip interface
@@ -121,6 +122,10 @@ while [[ "$#" -gt 0 ]]; do
                 max_workers="$2"
                 shift
                 ;;
+        -a | --audio_only)
+                audio_only="$2"
+                shift
+                ;;
         -h | --help)
                 echo "Example usage :"
                 echo "  -p | --path | --download_path : /path/to/download"
@@ -128,6 +133,7 @@ while [[ "$#" -gt 0 ]]; do
                 echo "  -of | --output_format : avi | flv | mkv | mov | mp4 | webm (default mkv)"
                 echo "  -id | --is_id_needed : 0 | 1 (default 1) Add ID to the file name"
                 echo "  -mw | --max_workers : 1 | 2 | 3 | 4 | 5 (default 5) Number of threads to use"
+                echo "  -a | --audio_only : 0 | 1 (default 0) Download audio only, as mp3"
                 exit 0 # Changed to exit 0 for help
                 ;;
         *)
@@ -148,7 +154,7 @@ clean_youtube_url() {
     local url="$1"
     url="$(echo "$url" | xargs)"
     url=$(echo "$url" | sed -E 's/[?&](feature|si|pp|ei|usg|ved|source|sns|sp|ab_channel|utm_[^=]+)=[^&]*//g')
-    url=$(echo "$url" | sed -E 's/&{2,}/&/g; s/\?&/?/g; s/&$//')
+    url=$(echo "$url" | sed -E 's/&{2,}/&/g; s/\?&/?/g; s/&$//; /\?/!s/&/?/')
     echo "$url"
 }
 
@@ -189,6 +195,7 @@ fi
 
 is_id_needed=${is_id_needed:-1} # Simpler default assignment
 max_workers=${max_workers:-5}
+audio_only=${audio_only:-0}
 
 valid_formats=("avi" "flv" "mkv" "mov" "mp4" "webm")
 is_valid_format=0
@@ -213,6 +220,7 @@ echo "YouTube URL   : $youtube_url"
 echo "Output Format : $output_format"
 echo "Add ID        : $is_id_needed"
 echo "Max Workers   : $max_workers"
+echo "Audio Only    : $audio_only"
 echo "---------------------"
 
 echo "Starting download process..."
@@ -225,7 +233,10 @@ python "$SCRIPT_DIR/download_youtube.py" \
         --output_format "$output_format" \
         --is_id_needed "$is_id_needed" \
         --max_workers "$max_workers" \
+        --audio_only "$audio_only" \
         --youtube_url "$youtube_url";
+status=$?
 
 echo "Script finished."
 deactivate # Deactivate the virtual environment
+exit $status

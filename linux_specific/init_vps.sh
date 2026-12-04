@@ -3,19 +3,22 @@
 # Intalling golang
 # Instructions:
 echo "Installing Golang"
-wget https://dl.google.com/go/go1.22.5.linux-amd64.tar.gz
-sudo tar -xvf go1.22.5.linux-amd64.tar.gz
-sudo mv go /usr/local
+GO_TARBALL="go1.22.5.linux-$(dpkg --print-architecture).tar.gz"  # amd64 / arm64
+# Official install method; a plain `mv go /usr/local` nests into /usr/local/go/go on re-run
+wget "https://dl.google.com/go/$GO_TARBALL" && sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf "$GO_TARBALL" && rm "$GO_TARBALL"
 export GOROOT=/usr/local/go
 export GOPATH=$HOME/go
 export PATH=$GOPATH/bin:$GOROOT/bin:$PATH
-echo 'export GOROOT=/usr/local/go' >>~/.bash_profile
-echo 'export GOPATH=$HOME/go' >>~/.bash_profile
-echo 'export PATH=$GOPATH/bin:$GOROOT/bin:$PATH' >>~/.bash_profile
-source ~/.bash_profile
+# ~/.profile, not ~/.bash_profile: creating .bash_profile makes bash skip .profile (and .bashrc) at login
+if ! grep -q 'GOROOT=/usr/local/go' ~/.profile 2>/dev/null; then
+echo 'export GOROOT=/usr/local/go' >>~/.profile
+echo 'export GOPATH=$HOME/go' >>~/.profile
+echo 'export PATH=$GOPATH/bin:$GOROOT/bin:$PATH' >>~/.profile
+fi
 
 # Installing Python3 and pip3
 # Instructions:
+sudo apt-get update
 sudo apt-get install -y python3 python3-pip
 
 # Installing Node JS with Necessary Packages

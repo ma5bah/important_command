@@ -1,8 +1,8 @@
-#!/bin/bash
-
+#!/usr/bin/env python3
+"""Dry run of test.sh: show how files would be renamed."""
 
 import os
-import sys
+import re
 
 
 def main():
@@ -10,11 +10,12 @@ def main():
     for file in list_of_files:
         if os.path.isfile(file):
             name_of_file = file
-            if name_of_file == "test.py":
+            match = re.match(r"^[0-9]+-(.+)$", name_of_file)
+            if not match:
                 continue
             print(name_of_file)
-            print(name_of_file[3:])
-            # os.rename(name_of_file, name_of_file[3:])
+            print(match.group(1))
+            # os.rename(name_of_file, match.group(1))
 
 if __name__ == "__main__":
     main()

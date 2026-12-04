@@ -31,7 +31,7 @@ fi
 # ==============================================================================
 # GLOBAL RUNTIME CONFIGURATION
 # ==============================================================================
-VM_IMAGE="dc9.qcow2"             # Target virtual disk file (QCOW2 format)
+VM_IMAGE="${1:-dc9.qcow2}"       # Target virtual disk file (QCOW2 format), first arg overrides
 TARGET_IP="10.0.3.7"             # User intent: Precise IP assigned to target
 VM_MAC="52:54:00:12:34:56"       # Controlled MAC address injected into QEMU NIC
 GATEWAY_IP="10.0.3.1"            # Host-side interface IP acting as gateway
@@ -40,9 +40,18 @@ DHCP_RANGE="10.0.3.10,10.0.3.50" # Pool range required by dnsmasq to switch on D
 VNC_PORT=":2"                    # VNC Display port (Maps to localhost TCP 5902)
 # ==============================================================================
 
+# Fail before tearing down/creating any networking, not halfway through
+for cmd in qemu-system-x86_64 dnsmasq arp-scan nmap; do
+  command -v "$cmd" >/dev/null || { echo "[-] Missing dependency: $cmd"; exit 1; }
+done
+if [ ! -f "$VM_IMAGE" ]; then
+    echo "[-] File I/O Error: $VM_IMAGE not found in active directory path!"
+    exit 1
+fi
+
 echo "[+] Step 1: Flashing local networking interfaces and stale daemons..."
 # Kill any competing virtualization tasks or blocked sockets from prior failures
-pkill -9 -f qemu 2>/dev/null
+pkill -9 -f qemu-system 2>/dev/null  # not bare "qemu": the image arg could match this script itself
 pkill -9 dnsmasq 2>/dev/null
 systemctl stop dnsmasq 2>/dev/null
 ip link delete br0 2>/dev/null
@@ -76,18 +85,15 @@ dnsmasq --interface=br0 \
 sleep 2
 
 echo "[+] Step 5: Executing QEMU emulator daemon with VirtIO network emulation..."
-if [ ! -f "$VM_IMAGE" ]; then
-    echo "[-] File I/O Error: $VM_IMAGE not found in active directory path!"
-    pkill -9 dnsmasq
-    exit 1
-fi
 
 # EXPLANATION OF MACHINE PARAMETERS:
+# -machine accel    : KVM when the host exposes it, software (TCG) fallback on plain EC2.
 # -netdev tap       : Links QEMU backplane to the host kernel TAP driver interface we created.
 # -device virtio... : Swaps hardware layer to VirtIO standard, injecting our specific tracking MAC.
 # -vnc              : Sets headless display binding.
 # -daemonize        : detaches execution loop back to the host shell environment safely.
 qemu-system-x86_64 \
+  -machine accel=kvm:tcg \
   -m 4G \
   -smp 2 \
   -drive file=${VM_IMAGE},format=qcow2 \

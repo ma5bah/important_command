@@ -335,7 +335,11 @@ def parse_ignore_file(ignore_file_path: str) -> Tuple[Set[str], Set[str]]:
 
         # Remove trailing slashes for directory detection
         original_pattern = line
-        clean_pattern = line.rstrip("/")
+        clean_pattern = line.strip("/")
+
+        # A bare "*" would exclude everything, since patterns are applied globally
+        if not clean_pattern.strip("*/"):
+            continue
 
         has_wildcard = "*" in clean_pattern or "?" in clean_pattern
         is_directory_pattern = (
@@ -481,7 +485,7 @@ class FileAnalyzer:
                 "extension": ext,
             }
         
-        lines = content.count("\n") + 1
+        lines = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
         # Improved token estimation
         words = len(content.split())
         chars = len(content)
@@ -696,18 +700,8 @@ def gather_files_enhanced(
         
         # Check patterns
         for pattern in combined_exclude_files:
-            if pattern.startswith("*") and pattern.endswith("*"):
-                if pattern[1:-1] in fname:
-                    return True
-            elif pattern.startswith("*"):
-                if fname.endswith(pattern[1:]):
-                    return True
-            elif pattern.endswith("*"):
-                if fname.startswith(pattern[:-1]):
-                    return True
-            else:
-                if fnmatch.fnmatch(fname, pattern) or fname == pattern:
-                    return True
+            if fnmatch.fnmatch(fname, pattern) or fname == pattern:
+                return True
         
         return False
 
@@ -724,7 +718,7 @@ def gather_files_enhanced(
         for pattern in EXCLUDE_GLOBS:
             if "**" in pattern:
                 base_pattern = pattern.replace("/**", "").replace("**/", "")
-                if base_pattern in path_str:
+                if f"/{base_pattern}/" in f"/{path_str}":
                     return True
             elif fnmatch.fnmatch(path_str, pattern):
                 return True
@@ -752,7 +746,7 @@ def gather_files_enhanced(
         elif os.path.isdir(p):
             for root, dirs, files in os.walk(p):
                 # Filter directories
-                dirs[:] = [d for d in dirs if d not in combined_exclude_dirs]
+                dirs[:] = [d for d in dirs if not any(fnmatch.fnmatch(d, pat) for pat in combined_exclude_dirs)]
                 
                 for fname in files:
                     fp = os.path.join(root, fname)
@@ -761,7 +755,8 @@ def gather_files_enhanced(
                     if output_abs and abs_path == output_abs:
                         continue
                     
-                    if not is_excluded_enhanced(fp) and not should_exclude_file_enhanced(fp):
+                    # Relative to the walk root so ancestor dirs (e.g. /tmp) don't exclude everything
+                    if not is_excluded_enhanced(os.path.relpath(fp, p)) and not should_exclude_file_enhanced(fp):
                         if not extensions or any(fp.endswith(ext) for ext in extensions):
                             file_size = get_file_size_safe(fp)
                             
@@ -800,20 +795,20 @@ def truncate_large_content_streaming(
             keep_start = max_lines // 2
             keep_end = max_lines // 2
 
-            # Read remaining lines to get the end
-            remaining_lines = []
+            # Read remaining lines to get the end (tail may overlap already-read lines)
+            remaining_lines = lines[keep_start:]
             for line in f:
                 remaining_lines.append(line.rstrip("\n"))
                 line_count += 1
 
             if len(remaining_lines) > keep_end:
-                end_lines = remaining_lines[-keep_end:]
+                end_lines = remaining_lines[len(remaining_lines) - keep_end:]
             else:
                 end_lines = remaining_lines
 
             truncated_lines = (
                 lines[:keep_start]
-                + [f"... [TRUNCATED: {line_count - max_lines} lines omitted for brevity] ..."]
+                + [f"... [TRUNCATED: {line_count - keep_start - len(end_lines)} lines omitted for brevity] ..."]
                 + end_lines
             )
 

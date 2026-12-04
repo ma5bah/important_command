@@ -31,7 +31,8 @@ _bind() {
   if [ -n "$ZSH_VERSION" ]; then
     bindkey "$_s" "$_za" 2>/dev/null
   elif [ -n "$BASH_VERSION" ]; then
-    _bs=$(printf '%s' "$_s" | sed 's/\^\[/\\e/g;s/\^\?/\\C-?/g;s/\^W/\\C-w/;s/\^U/\\C-u/;s/\^K/\\C-k/;s/\^L/\\C-l/')
+    # [?] not \? : GNU sed reads \? as "optional", which inserted \C-? everywhere
+    _bs=$(printf '%s' "$_s" | sed 's/\^\[/\\e/g;s/\^[?]/\\C-?/g;s/\^W/\\C-w/;s/\^U/\\C-u/;s/\^K/\\C-k/;s/\^L/\\C-l/')
     bind "\"$_bs\": $_ba" 2>/dev/null
   fi
 }

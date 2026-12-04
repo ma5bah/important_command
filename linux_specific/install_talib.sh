@@ -26,6 +26,7 @@ cd "$TA_DIR"
 CFLAGS="-O0" ./configure --prefix=/usr
 make CFLAGS="-O0"
 sudo make install
+sudo ldconfig  # refresh linker cache, otherwise "libta-lib.so.0: cannot open shared object file"
 
 echo "🌿 Step 4: Setting environment variables..."
 export TA_INCLUDE_PATH=/usr/include/ta-lib

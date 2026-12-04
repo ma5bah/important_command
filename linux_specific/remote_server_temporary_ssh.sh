@@ -32,7 +32,8 @@ systemctl restart sshd 2>/dev/null || systemctl restart ssh 2>/dev/null
 # Get connection info
 # IP=$(curl -s https://ifconfig.co || hostname -I | awk '{print $1}')
 IP=$(curl -s http://169.254.169.254/metadata/v1/network/interfaces/1/ip_addresses/1/address)
-PORT=$(grep "^Port " /etc/ssh/sshd_config 2>/dev/null | awk '{print $2}' || echo 22)
+PORT=$(awk '/^Port /{print $2; exit}' /etc/ssh/sshd_config 2>/dev/null)
+PORT=${PORT:-22}
 
 # Output
 cat << EOF
@@ -47,14 +48,14 @@ Private Key:  ~/.ssh/htb_temp_user
 CONNECTION COMMANDS:
 --------------------
 Root (key auth):
-  ssh root@$IP -p 22 -i ~/.ssh/htb_temp_user
+  ssh root@$IP -p $PORT -i ~/.ssh/htb_temp_user
 
 Temp User (password auth):
-  ssh $USER@$IP -p 22
+  ssh $USER@$IP -p $PORT
   Password: temp_user
 
 Temp User (key auth):
-  ssh $USER@$IP -p 22 -i ~/.ssh/htb_temp_user
+  ssh $USER@$IP -p $PORT -i ~/.ssh/htb_temp_user
 
 ========================================
 EOF

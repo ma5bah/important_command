@@ -3,4 +3,5 @@ echo "Laptop Charge : $(cat /sys/class/power_supply/BAT1/capacity)"%;
 
 
 
-for i in {100..255}; do nmap -p5900 -Pn 192.168.0.$i && echo 192.168.0.$i; done
+# List hosts with VNC open (nmap exits 0 even when the port is closed, so filter its output)
+nmap -p5900 -Pn --open -oG - 192.168.0.100-255 | awk '/5900\/open/{print $2}'
